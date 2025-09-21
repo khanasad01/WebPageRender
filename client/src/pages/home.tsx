@@ -2,6 +2,8 @@ import { useState } from "react";
 import AnalysisForm from "../components/analysis-form";
 import AnalysisResult from "../components/analysis-result";
 import LoadingState from "../components/loading-state";
+import ImageUpload from "../components/image-upload";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type AnalysisResult as AnalysisResultType } from "@shared/schema";
 
 export default function Home() {
@@ -51,15 +53,41 @@ export default function Home() {
           </p>
         </div>
 
-        {/* Analysis Form */}
-        <AnalysisForm 
-          onAnalysisStart={() => setIsAnalyzing(true)}
-          onAnalysisComplete={(result: AnalysisResultType) => {
-            setAnalysisResult(result);
-            setIsAnalyzing(false);
-          }}
-          onAnalysisError={() => setIsAnalyzing(false)}
-        />
+        {/* Analysis Tabs */}
+        <Tabs defaultValue="text" className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="text" data-testid="tab-text">
+              <i className="fas fa-edit mr-2"></i>
+              Text Analysis
+            </TabsTrigger>
+            <TabsTrigger value="image" data-testid="tab-image">
+              <i className="fas fa-image mr-2"></i>
+              Image Analysis
+            </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="text" className="mt-6">
+            <AnalysisForm 
+              onAnalysisStart={() => setIsAnalyzing(true)}
+              onAnalysisComplete={(result: AnalysisResultType) => {
+                setAnalysisResult(result);
+                setIsAnalyzing(false);
+              }}
+              onAnalysisError={() => setIsAnalyzing(false)}
+            />
+          </TabsContent>
+          
+          <TabsContent value="image" className="mt-6">
+            <ImageUpload 
+              onAnalysisStart={() => setIsAnalyzing(true)}
+              onAnalysisComplete={(result: AnalysisResultType) => {
+                setAnalysisResult(result);
+                setIsAnalyzing(false);
+              }}
+              onAnalysisError={() => setIsAnalyzing(false)}
+            />
+          </TabsContent>
+        </Tabs>
 
         {/* Loading State */}
         {isAnalyzing && <LoadingState />}

@@ -19,13 +19,29 @@ Respond ONLY in valid JSON:
 User's query text: "{query}"`;
 
 export async function analyzeContent(content: string): Promise<AnalysisResult> {
+  return analyzeContentWithImage(content, null);
+}
+
+export async function analyzeContentWithImage(content: string, imageData: string | null): Promise<AnalysisResult> {
   try {
     if (!process.env.GEMINI_API_KEY) {
       throw new Error("GEMINI_API_KEY not configured");
     }
 
+    const parts: any[] = [UNIVERSAL_ANALYSIS_PROMPT.replace("{query}", content)];
+    
+    // Add image if provided
+    if (imageData) {
+      parts.push({
+        inlineData: {
+          mimeType: "image/jpeg",
+          data: imageData
+        }
+      });
+    }
+
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: imageData ? "gemini-2.5-flash" : "gemini-2.5-flash",
       config: {
         responseMimeType: "application/json",
         responseSchema: {
@@ -41,7 +57,7 @@ export async function analyzeContent(content: string): Promise<AnalysisResult> {
           required: ["result", "confidence", "reason", "why_card_en", "why_card_hi", "red_flags"]
         }
       },
-      contents: UNIVERSAL_ANALYSIS_PROMPT.replace("{query}", content),
+      contents: parts,
     });
 
     const rawJson = response.text;

@@ -1,10 +1,41 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { analysisRequestSchema, type AnalysisResult, type InsertAnalysis } from "@shared/schema";
-import { analyzeContent, fetchUrlContent } from "./services/gemini";
+import { analysisRequestSchema, imageAnalysisRequestSchema, type AnalysisResult, type InsertAnalysis } from "@shared/schema";
+import { analyzeContent, analyzeContentWithImage, fetchUrlContent } from "./services/gemini";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Image analysis endpoint
+  app.post("/api/analyze-image", async (req, res) => {
+    try {
+      const { image, description } = imageAnalysisRequestSchema.parse(req.body);
+      
+      const result = await analyzeContentWithImage(description || "Analyze this image for misinformation", image);
+      
+      // Save analysis result
+      const analysisRecord: InsertAnalysis = {
+        content: description || "Image analysis",
+        contentType: "image",
+        result: result.result,
+        confidence: result.confidence,
+        reason: result.reason,
+        whyCardEn: result.why_card_en,
+        whyCardHi: result.why_card_hi,
+        redFlags: result.red_flags,
+        userId: null
+      };
+      
+      const saved = await storage.saveAnalysis(analysisRecord);
+      
+      res.json({ id: saved.id, ...result });
+    } catch (error) {
+      console.error("Image analysis error:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Image analysis failed" 
+      });
+    }
+  });
+
   app.post("/api/analyze", async (req, res) => {
     try {
       const { content } = analysisRequestSchema.parse(req.body);
@@ -38,9 +69,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId: null // Anonymous for now, will be set when user auth is implemented
       };
       
-      await storage.saveAnalysis(analysisRecord);
+      const saved = await storage.saveAnalysis(analysisRecord);
       
-      res.json(result);
+      res.json({ id: saved.id, ...result });
     } catch (error) {
       console.error("Analysis error:", error);
       res.status(500).json({ 
