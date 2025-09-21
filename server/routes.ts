@@ -1,9 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { analysisRequestSchema, type AnalysisResult } from "@shared/schema";
+import { analysisRequestSchema, type AnalysisResult, type InsertAnalysis } from "@shared/schema";
 import { analyzeContent, fetchUrlContent } from "./services/gemini";
-import { randomUUID } from "crypto";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/analyze", async (req, res) => {
@@ -27,11 +26,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result = await analyzeContent(analysisContent);
       
       // Save analysis result
-      const analysisRecord = {
-        id: randomUUID(),
+      const analysisRecord: InsertAnalysis = {
         content: content,
-        timestamp: new Date(),
-        ...result
+        contentType: urlRegex.test(content.trim()) ? "url" : "text",
+        result: result.result,
+        confidence: result.confidence,
+        reason: result.reason,
+        whyCardEn: result.why_card_en,
+        whyCardHi: result.why_card_hi,
+        redFlags: result.red_flags,
+        userId: null // Anonymous for now, will be set when user auth is implemented
       };
       
       await storage.saveAnalysis(analysisRecord);
@@ -48,7 +52,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/analysis/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const analysis = await storage.getAnalysis(id);
+      const analysisId = parseInt(id);
+      
+      if (isNaN(analysisId)) {
+        return res.status(400).json({ error: "Invalid analysis ID" });
+      }
+      
+      const analysis = await storage.getAnalysis(analysisId);
       
       if (!analysis) {
         return res.status(404).json({ error: "Analysis not found" });
